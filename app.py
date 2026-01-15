@@ -11,6 +11,23 @@ def detect_ai(image):
     # Run the model
     results = detector(image)
     
+    # Extract probs (pipeline returns sorted list)
+    # Model config: 0="Fake", 1="Real" — but tests show inversion (high Fake prob = REAL)
+    fake_prob = next((r['score'] for r in results if r['label'].lower() in ['fake']), 0.0)
+    real_prob = next((r['score'] for r in results if r['label'].lower() in ['real']), 0.0)
+    
+    # Apply inversion fix based on your successful tests
+    if fake_prob > real_prob:
+        verdict_md = f"**Likely REAL photograph** ✅\n(Confidence: {fake_prob*100:.1f}%)"
+        ai_confidence = real_prob * 100  # The lower "Real" prob is actually AI likelihood
+    else:
+        verdict_md = f"**Likely AI-generated / Deepfake** ⚠️\n(Confidence: {fake_prob*100:.1f}%)"
+        ai_confidence = fake_prob * 100
+    
+    # Build explanation with raw outputs for transparency
+    explanation_md = (
+        f"**AI/Deepfake confidence (adjusted): {ai_confidence:.1f}%**\n\n"
+        f"Raw model outputs (before adjustment):\n"
         f"- Fake: {fake_prob*100:.1f}%\n"
         f"- Real: {real_prob*100:.1f}%\n\n"
         f"Note: Labels appear inverted in this model (common quirk in some fine-tunes). "
